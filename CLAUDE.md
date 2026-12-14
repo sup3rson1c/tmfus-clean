@@ -88,11 +88,8 @@ existing `img` selectors keep working. After adding or replacing an image in
 
 ## Deploying
 
-1. Run `./scripts/verify.sh` on a machine **with PHP** (the PHP is the live
-   repo's, unchanged, but has never been linted — see item 11 below).
-2. The media folder is ~145 MB. Committing it to the public GitHub repo is
-   fine (no single file is large) but the first deploy will be slow.
-3. Deploying: the boss merges the pull request into `master` on GitHub, John
+1. GitHub runs `verify.sh` with PHP on every pull request. It must pass.
+2. The boss merges the pull request into `master` on GitHub, John
    presses Deploy in cPanel, then run `./scripts/live-check.sh`. Steps are in
    `DEPLOY.md`.
 
@@ -477,6 +474,5 @@ about it.
    expects MFA for anyone reaching customer information, so while it is off this is the real
    authentication gap — not the key handling, which is stronger than most.
    Offered to John 8 Sep 2026, not yet asked for.
-11. **No PHP on the machine used on 8 Sep 2026.** `admin.php` and
-   `api/application.php` were edited and their JavaScript was checked, but the
-   PHP itself was never linted. First thing to do somewhere with `php`.
+11. **There is no PHP on John's PC.** The PHP is checked by GitHub on every pull
+   request, so read that result after editing any `.php` file.
