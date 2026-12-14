@@ -6,7 +6,7 @@ server: the deploy never touches it.
 
 ## Part 1. GitHub (you do nothing)
 
-1. The boss merges the `redesign-2026` branch into `master` on GitHub.
+1. The boss merges the pull request into `master` on GitHub.
 2. That is all. You do not need to open GitHub for this.
 
 ## Part 2. cPanel (you)
