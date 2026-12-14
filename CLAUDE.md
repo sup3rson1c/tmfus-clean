@@ -2,10 +2,11 @@
 
 This folder is the **new design of tmfus.com with every tool of the live site
 wired in**. Built 2026-09-29 from `tmf-team-website.zip` (the design) and the
-live repo `C:\Knowledge Work	mfus-site` (the tools). It is **not deployed**.
-The live site still runs from `tmfus-site`.
+old live repo `C:\Knowledge Work\tmfus-site` (the tools). **It is the live site:**
+`master` here is what tmfus.com serves. `tmfus-site` is an old checkout of the
+previous design; do not edit it.
 
-Everything below the line is the live site's own CLAUDE.md, kept because its
+Everything below the line came from the previous site's CLAUDE.md, kept because its
 rules still apply. Where this section contradicts it, this section wins.
 
 ## What is different from the live repo
@@ -85,15 +86,12 @@ existing `img` selectors keep working. After adding or replacing an image in
   details before showing the range, so the claim was false here.
 - `docs/film-preview.html` moved out of the web root (design review page).
 
-## Before this replaces the live site
+## Deploying
 
-1. Run `./scripts/verify.sh` on a machine **with PHP** (the PHP is the live
-   repo's, unchanged, but has never been linted — see item 11 below).
-2. The media folder is ~145 MB. Committing it to the public GitHub repo is
-   fine (no single file is large) but the first deploy will be slow.
-3. Deploying means replacing the contents of the live repo with this folder
-   (keep its `.git`), committing, pushing with GitHub Desktop, then cPanel
-   "Deploy HEAD Commit". Then `./scripts/live-check.sh`.
+1. GitHub runs `verify.sh` with PHP on every pull request. It must pass.
+2. The boss merges the pull request into `master` on GitHub, John
+   presses Deploy in cPanel, then run `./scripts/live-check.sh`. Steps are in
+   `DEPLOY.md`.
 
 ---
 
@@ -102,9 +100,10 @@ existing `img` selectors keep working. After adding or replacing an image in
 Marketing and lead-generation site for **TMF Team**, a US business funding
 brokerage. Live at https://tmfus.com.
 
-Read this file first. `TMF-WEBSITE-HANDOFF.md` has the full history; the
-`SETUP-*.md` files have the detail on each subsystem — including
-`SETUP-LEGAL.md` for the terms, the privacy policy and the cookie banner. `SETUP-UNSUBSCRIBE.md` covers the opt-out page and endpoint. This
+Read this file first. The `docs/SETUP-*.md` files have the detail on each
+subsystem, including `docs/SETUP-LEGAL.md` for the terms, the privacy policy
+and the cookie banner, and `docs/SETUP-UNSUBSCRIBE.md` for the opt-out page
+and endpoint. This
 file is what you need before touching anything.
 
 ---
@@ -148,14 +147,15 @@ site by looking at it.
 
 ## Stack — deliberately plain
 
-No framework. No build step. No npm. No TypeScript. Eleven static HTML pages,
-one CSS file, one JS file, four PHP endpoints, one PHP admin page.
+No framework, no npm, no TypeScript. `node build.mjs` joins `src/pages`,
+`src/partials` and `src/css` into flat HTML pages and one CSS file; the rest is
+plain JS in `assets/js` and PHP.
 
 **Do not modernise this into React or add a bundler.** Every dependency is
 something that can break with nobody able to fix it. This is the correct
 architecture for this owner, not an oversight.
 
-Design tokens live in `:root` at the top of `assets/styles.css`. Changing
+Design tokens live in `src/css`, never in the built `assets/css/site.css`. Changing
 `--accent` / `--accent-2` reskins the whole site.
 
 ---
@@ -164,17 +164,8 @@ Design tokens live in `:root` at the top of `assets/styles.css`. Changing
 
 ### 1. Cache busting
 
-Every page references `styles.css?v=N` and `app.js?v=N`. **Bump N in all twelve
-HTML files on every CSS or JS change** — twelve, not eleven; `unsubscribe.html`
-is the one people miss:
-
-```bash
-sed -i 's/styles\.css?v=33/styles.css?v=34/g; s/app\.js?v=33/app.js?v=34/g' *.html
-```
-
-Currently **v34 in this folder, v33 on the server.** Forget the bump and John
-sees no change, reports the site broken, and you waste a round trip proving the
-server is fine.
+`node build.mjs` stamps `?v=<sha1 of the file>` on every asset link. Run it
+after any CSS or JS change; `verify.sh` fails if a stamp is stale.
 
 ### 2. `.cpanel.yml` lists files individually
 
@@ -189,29 +180,16 @@ The `api/` files are copied one by one **on purpose** — `api/config.php` holds
 every credential, lives only on the server, and is not in this repo. A recursive
 copy would delete it. Never add one.
 
-### 3. Nobody has push access
+### 3. Branches and merging
 
-No session so far has had it — the GitHub App is not installed on the repo and
-pushes return 403. Commit your work and **tell John it still needs pushing** via
-GitHub Desktop. Do not assume it reached GitHub.
+Branch from `master` and open the pull request into `master`. The boss merges;
+nobody else pushes to `master`. See `AGENTS.md`.
 
 Repo: `https://github.com/sup3rson1c/tmfus-clean`. **It is PUBLIC. Never commit
 a credential.**
 
-The branch this file used to name, `tmf-team-rebrand`, **has never existed on
-the remote** — `git ls-remote --heads` returns `master` and nothing else. It was
-presumably local to a machine that no longer has the checkout. The live line of
-work is `master`, which stopped at **v31** while the server went to v33.
-
-The folder also lost its `.git` at some point, so v32, v33 and the whole opt-out
-system existed only on disk. Restored 8 Sep 2026 by cloning the repo and moving
-its `.git` into the working folder; the drift then commits as an ordinary
-change. Do that again rather than re-initialising, which would orphan the
-history.
-
-`core.autocrlf` is `true` and there is no `.gitattributes`, so 13 files always
-show as modified when they differ only in line endings. `git diff
---ignore-cr-at-eol --name-only` is the list that actually changed.
+`.gitattributes` keeps every text file LF on every machine, because the build
+stamps assets with the sha1 of their bytes.
 
 ---
 
@@ -312,8 +290,8 @@ terms.html               Terms of Use + consent to share + arbitration
 privacy.html             Privacy + cookie policy + the Do Not Sell opt-out
 admin.php                Password-protected inbox + live chat takeover
 robots.txt sitemap.xml llms.txt
-assets/styles.css        Whole design system, tokens in :root
-assets/app.js            Every interaction, both calculators, chat widget
+assets/css/site.css      Built from src/css, never edited by hand
+assets/js/               engine.js (generated), calculator.js and page scripts
 api/application.php      Application intake, encrypts at rest, ?selftest=1
 api/lead.php             Every submission stored server-side + monthly CSV
 api/chat.php             Live chat proxy to John's agent, ?selftest=1
@@ -444,7 +422,7 @@ There is no test suite. What exists:
 ```bash
 ./scripts/verify.sh                 # invariants, local
 ./scripts/live-check.sh             # what the server is actually serving
-php -l api/*.php && node --check assets/app.js
+php -l api/*.php && node --check assets/js/engine.js
 php -S 127.0.0.1:8080 -t .          # local server (no .htaccess, so no clean URLs)
 ```
 
@@ -473,11 +451,9 @@ about it.
    pick a number.
 5. **FTC Safeguards Rule obligations.** Encryption covers part of it. A written
    security policy, access limits and a breach plan are not built.
-6. **Two blanks left in the legal pages** — business mailing address, and the
-   state whose law governs. Marked `TO BE COMPLETED` in `terms.html` and
-   `privacy.html`. **`verify.sh` fails on this on purpose** and will keep
-   failing until he answers; do not "fix" it by inventing values or by deleting
-   the check. See `SETUP-LEGAL.md`.
+6. **Legal pages.** `verify.sh` fails if `TO BE COMPLETED` appears in any page.
+   Do not "fix" that by inventing values or by deleting the check. See
+   `docs/SETUP-LEGAL.md`.
    *(Answered 8 Sep 2026: there is no registered company. The documents now
    say TMF Team is a trading name and the agreement is with the individual.
    That means the limitation of liability protects nothing — he has been told.)*
@@ -493,10 +469,10 @@ about it.
    to industry standard and are specific to what TMF does, but nobody
    qualified has reviewed them. Say so whenever they come up. This matters more
    now that the documents authorise selling SSNs and dates of birth.
-10. **`admin.php` is password-only, no second factor.** The FTC Safeguards Rule
-   expects MFA for anyone reaching customer information, and this is the real
+10. **`admin.php` has an optional second factor, off until
+   `admin_totp_secret` is set** (`php tools/totp-setup.php` makes one). The FTC Safeguards Rule
+   expects MFA for anyone reaching customer information, so while it is off this is the real
    authentication gap — not the key handling, which is stronger than most.
    Offered to John 8 Sep 2026, not yet asked for.
-11. **No PHP on the machine used on 8 Sep 2026.** `admin.php` and
-   `api/application.php` were edited and their JavaScript was checked, but the
-   PHP itself was never linted. First thing to do somewhere with `php`.
+11. **There is no PHP on John's PC.** The PHP is checked by GitHub on every pull
+   request, so read that result after editing any `.php` file.
